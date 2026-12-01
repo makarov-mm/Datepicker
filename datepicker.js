@@ -1,222 +1,108 @@
-﻿Date.prototype.isLeapYear = function () {
-    var y = this.getFullYear();
-    return y % 4 == 0 && y % 100 != 0 || y % 400 == 0;
-};
+/**
+ * A simple jQuery datepicker.
+ *
+ * createDatepicker(onSelect, initialDate) builds a calendar popup and returns it
+ * as a jQuery element; the caller is responsible for positioning it and adding
+ * it to the page. The popup removes itself once a day has been picked.
+ */
+(function (global, $) {
+    'use strict';
 
-Date.prototype.getDaysInMonth = function () {
-    return Date.prototype.getDaysInMonth[this.isLeapYear() ? 'L' : 'R'][this.getMonth()];
-};
+    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+    const WEEK_DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    const DAYS_IN_WEEK = 7;
 
-Date.prototype.getDaysInMonth.R = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-Date.prototype.getDaysInMonth.L = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-
-function prevMonth(datepicker) {
-    var month = getMonth(datepicker);
-    if (--month < 0) {
-        month = 11;
-        var year = getYear(datepicker);
-        --year;
-        setYear(datepicker, year, true);
+    function getDaysInMonth(year, month) {
+        // Day 0 of the next month is the last day of the requested one.
+        return new Date(year, month + 1, 0).getDate();
     }
-    setMonth(datepicker, month);
 
-    return false;
-}
+    /**
+     * @param {function(Date): void} [onSelect] Called with the picked date.
+     * @param {Date} [initialDate] Month to show first; defaults to today.
+     * @returns {jQuery} The datepicker element.
+     */
+    function createDatepicker(onSelect, initialDate) {
+        const start = initialDate instanceof Date && !isNaN(initialDate) ? initialDate : new Date();
+        let year = start.getFullYear();
+        let month = start.getMonth();
 
-function nextMonth(datepicker) {
-    var month = getMonth(datepicker);
-    if (++month > 11) {
-        month = 0;
-        var year = getYear(datepicker);
-        ++year;
-        setYear(datepicker, year, true);
-    }
-    setMonth(datepicker, month);
+        const picker = $('<div>').addClass('datepicker-window');
+        const title = $('<span>');
+        const daysTable = $('<table>').addClass('datepicker-window-table');
 
-    return false;
-}
+        function render() {
+            title.text(`${MONTH_NAMES[month]} ${year}`);
+            daysTable.empty();
 
-function numberToMonth(num) {
-    return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][num];
-}
+            const today = new Date();
+            const todayDay = today.getFullYear() === year && today.getMonth() === month
+                ? today.getDate()
+                : 0;
+            const daysCount = getDaysInMonth(year, month);
+            // Monday-based index of the first day of the month (0 = Mo ... 6 = Su).
+            const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % DAYS_IN_WEEK;
 
-function getYear(datepicker) {
-    return parseInt(datepicker.find('input[type=hidden][name=year]').val(), 10);
-}
+            for (let day = 1 - firstDayOffset; day <= daysCount;) {
+                const row = $('<tr>').appendTo(daysTable);
 
-function getMonth(datepicker) {
-    return parseInt(datepicker.find('input[type=hidden][name=month]').val(), 10);
-}
+                for (let i = 0; i < DAYS_IN_WEEK; ++i, ++day) {
+                    const cell = $('<td>').appendTo(row);
 
-function getDay(datepicker) {
-    return parseInt(datepicker.find('input[type=hidden][name=day]').val(), 10);
-}
-
-function getDate(datepicker) {
-    return new Date(getYear(datepicker), getMonth(datepicker), getDay(datepicker));
-}
-
-function rebuildDatepicker(datepicker) {
-    const header = datepicker.find('.datepicker-window-header');
-    header.find('span').text(numberToMonth(getMonth(datepicker)) + ' ' + getYear(datepicker));
-
-    const daysTable = datepicker.find('.datepicker-window-table');
-    daysTable.empty();
-
-    if (daysTable.length) {
-        const date = new Date(getYear(datepicker), getMonth(datepicker), 1);
-        const daysCount = date.getDaysInMonth();
-        let dayOfWeek = date.getDay() - 1;
-
-        if (dayOfWeek < 0) {
-            dayOfWeek = 6;
-        }
-
-        let offset = dayOfWeek;
-        let done = false;
-
-        for (let j = 0; !done; ++j) {
-            const monthDaysTableRow = $(document.createElement('tr'));
-            daysTable.append(monthDaysTableRow);
-
-            for (let i = 0; i < 7; ++i) {
-                const d = i + j * 7 + 1 - dayOfWeek;
-                const column = $(document.createElement('td'))
-                    .text(d <= daysCount && offset-- <= 0 ? d : '');
-
-                (function (d) {
-                    if (column.text().trim().length) {
-                        column
-                            .css('cursor', 'pointer')
-                            .click(function () {
-                                setDay(datepicker, d, true);
-                                dpCallback && dpCallback(getDate(datepicker));
-                                $(this).closest('.datepicker-window').remove();
-                            });
+                    if (day < 1 || day > daysCount) {
+                        continue;
                     }
-                })(d);
 
-                if (getDay(datepicker) === d && new Date().getFullYear() == getYear(datepicker) && new Date().getMonth() == getMonth(datepicker)) {
-                    column.css('background-color', '#eeeeee');
-                }
-
-                monthDaysTableRow.append(column);
-
-                if (d >= daysCount) {
-                    done = true;
+                    cell.text(day)
+                        .addClass('datepicker-day')
+                        .toggleClass('datepicker-today', day === todayDay)
+                        .data('day', day);
                 }
             }
         }
-    }
-}
 
-function setYear(datepicker, year, dontRebuild) {
-    datepicker.find('input[type=hidden][name=year]').val(year);
+        function shiftMonth(delta) {
+            const shifted = new Date(year, month + delta, 1);
+            year = shifted.getFullYear();
+            month = shifted.getMonth();
+            render();
+        }
 
-    if (!dontRebuild) {
-        rebuildDatepicker(datepicker);
-    }
-}
+        function createNavButton(label, delta) {
+            return $('<a>')
+                .attr({ href: '#', role: 'button', 'aria-label': label, title: label })
+                // Keep focus where it is, so the picker can be used from a focused input.
+                .on('mousedown', (e) => e.preventDefault())
+                .on('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    shiftMonth(delta);
+                });
+        }
 
-function setMonth(datepicker, month, dontRebuild) {
-    datepicker.find('input[type=hidden][name=month]').val(month);
-    
-    if (!dontRebuild) {
-        rebuildDatepicker(datepicker);
-    }
-}
+        const header = $('<div>')
+            .addClass('datepicker-window-header')
+            .append(createNavButton('Previous month', -1), title, createNavButton('Next month', 1));
 
-function setDay(datepicker, day, dontRebuild) {
-    datepicker.find('input[type=hidden][name=day]').val(day);
-    
-    if (!dontRebuild) {
-        rebuildDatepicker(datepicker);
-    }
-}
+        const weekDaysTable = $('<table>')
+            .addClass('datepicker-window-days')
+            .append($('<tr>').append(WEEK_DAYS.map((name) => $('<td>').text(name))));
 
-function setDate(datepicker, year, month, day) {
-    setYear(datepicker, year, true);
-    setMonth(datepicker, month, true);
-    setDay(datepicker, day, true);
-    rebuildDatepicker(datepicker);
-}
+        daysTable.on('click', '.datepicker-day', function () {
+            const date = new Date(year, month, $(this).data('day'));
+            picker.remove();
 
-let dpCallback;
-
-function createDatepicker(callback) {
-    dpCallback = callback;
-
-    const window = $(document.createElement('div'))
-        .addClass('datepicker-window');
-
-    // hidden fields
-
-    const hiddenDay = $(document.createElement('input'))
-        .attr('type', 'hidden')
-        .attr('name', 'day');
-    window.append(hiddenDay);
-
-    const hiddenMonth = $(document.createElement('input'))
-        .attr('type', 'hidden')
-        .attr('name', 'month');
-    window.append(hiddenMonth);
-
-    const hiddenYear = $(document.createElement('input'))
-        .attr('type', 'hidden')
-        .attr('name', 'year');
-    window.append(hiddenYear);
-
-    // header
-
-    const header = $(document.createElement('div'))
-        .addClass('datepicker-window-header');
-    window.append(header);
-
-    const prevMonthButton = $(document.createElement('a'))
-        .attr('href', '/')
-        .click(function (e) {
-            e.stopPropagation();
-            prevMonth($(this).parent().parent());
-            return false;
+            if (typeof onSelect === 'function') {
+                onSelect(date);
+            }
         });
-    header.append(prevMonthButton);
 
-    const title = $(document.createElement('span'));
-    header.append(title);
+        picker.append(header, weekDaysTable, daysTable);
+        render();
 
-    const nextMonthButton = $(document.createElement('a'))
-        .attr('href', '/')
-        .click(function (e) {
-            e.stopPropagation();
-            nextMonth($(this).parent().parent());
-            return false;
-        });
-    header.append(nextMonthButton);
+        return picker;
+    }
 
-    // set current date
-    const today = new Date();
-    setDate(window, today.getFullYear(), today.getMonth(), today.getDate());
-
-    // week days table
-
-    const daysTable = $(document.createElement('table'))
-        .addClass('datepicker-window-days');
-    window.append(daysTable);
-
-    const daysTableRow = $(document.createElement('tr'));
-    daysTable.append(daysTableRow);
-    _.each(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], function (day) {
-        const daysTableColumn = $(document.createElement('td'))
-            .text(day);
-        daysTableRow.append(daysTableColumn);
-    });
-
-    // month days table
-
-    const monthDaysTable = $(document.createElement('table'))
-        .addClass('datepicker-window-table');
-    window.append(monthDaysTable);
-
-    rebuildDatepicker(window);
-    return window;
-}
+    global.createDatepicker = createDatepicker;
+})(window, jQuery);

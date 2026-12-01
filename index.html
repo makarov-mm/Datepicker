@@ -1,11 +1,9 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
     <head>
-        <title>Search Plugin test</title>
-        <script src="jquery.js"></script>
-        <script src="underscore.js"></script>
-        <script src="datepicker.js"></script>
-        <link href="datepicker.css" rel="stylesheet" type="text/css" />
+        <meta charset="utf-8" />
+        <title>Datepicker demo</title>
+        <link href="datepicker.css" rel="stylesheet" />
         <style>
             body {
                 overflow: hidden;
@@ -28,8 +26,8 @@
                 top: -50%;
             }
 
-            .ch {
-                border: 1px solid #02b7db !important;
+            #border.active {
+                border-color: #02b7db;
             }
 
             #inner {
@@ -45,38 +43,57 @@
     <body>
         <div id="outer">
             <div id="border">
-                <input id="inner" />
+                <input id="inner" placeholder="dd.mm.yyyy" autocomplete="off" />
             </div>
         </div>
 
+        <script src="jquery.js"></script>
+        <script src="datepicker.js"></script>
         <script>
-            $(document).ready(function () {
-                $('#inner').focus(function () {
-                    $('#border').addClass('ch');
+            $(function () {
+                const input = $('#inner');
+                const border = $('#border');
 
+                function formatDate(date) {
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+
+                    return `${day}.${month}.${date.getFullYear()}`;
+                }
+
+                function closeDatepicker() {
                     $('.datepicker-window').remove();
-                    var datepicker = createDatepicker(function (date) {
-                        let d = '' + date.getDate();
+                }
 
-                        if (d.length < 2) {
-                            d = '0' + d;
+                function openDatepicker() {
+                    if ($('.datepicker-window').length) {
+                        return;
+                    }
+
+                    const offset = input.offset();
+
+                    createDatepicker((date) => input.val(formatDate(date)))
+                        .css({ left: offset.left + input.outerWidth() + 2, top: offset.top - 1 })
+                        .appendTo('body');
+                }
+
+                input
+                    .on('focus click', () => {
+                        border.addClass('active');
+                        openDatepicker();
+                    })
+                    .on('blur', () => border.removeClass('active'))
+                    .on('keydown', (e) => {
+                        if (e.key === 'Escape') {
+                            closeDatepicker();
                         }
-
-                        let m = '' + date.getMonth();
-
-                        if (m.length < 2) {
-                            m = '0' + m;
-                        }
-
-                        let y = date.getFullYear();
-                        $('#inner').val(`${d}.${m}.${y}`);
                     });
-                    $('body').append(datepicker);
-                    datepicker
-                        .css('left', $('#inner').outerWidth() + $('#inner').offset().left + 2 + 'px')
-                        .css('top', $('#inner').offset().top - 1 + 'px');
-                }).focusout(function () {
-                    $('#border').removeClass('ch');
+
+                // Close the datepicker when clicking anywhere outside of it.
+                $(document).on('mousedown', (e) => {
+                    if (!$(e.target).closest('.datepicker-window, #inner').length) {
+                        closeDatepicker();
+                    }
                 });
             });
         </script>
