@@ -13,9 +13,16 @@
     const WEEK_DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
     const DAYS_IN_WEEK = 7;
 
+    // The multi-argument Date constructor maps years 0 through 99 to 1900 through 1999.
+    function localDate(year, month, day) {
+        const date = new Date(2000, 0, 1);
+        date.setFullYear(year, month, day);
+        return date;
+    }
+
     function getDaysInMonth(year, month) {
         // Day 0 of the next month is the last day of the requested one.
-        return new Date(year, month + 1, 0).getDate();
+        return localDate(year, month + 1, 0).getDate();
     }
 
     /**
@@ -42,7 +49,7 @@
                 : 0;
             const daysCount = getDaysInMonth(year, month);
             // Monday-based index of the first day of the month (0 = Mo ... 6 = Su).
-            const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % DAYS_IN_WEEK;
+            const firstDayOffset = (localDate(year, month, 1).getDay() + 6) % DAYS_IN_WEEK;
 
             for (let day = 1 - firstDayOffset; day <= daysCount;) {
                 const row = $('<tr>').appendTo(daysTable);
@@ -63,7 +70,7 @@
         }
 
         function shiftMonth(delta) {
-            const shifted = new Date(year, month + delta, 1);
+            const shifted = localDate(year, month + delta, 1);
             year = shifted.getFullYear();
             month = shifted.getMonth();
             render();
@@ -90,7 +97,7 @@
             .append($('<tr>').append(WEEK_DAYS.map((name) => $('<td>').text(name))));
 
         daysTable.on('click', '.datepicker-day', function () {
-            const date = new Date(year, month, $(this).data('day'));
+            const date = localDate(year, month, $(this).data('day'));
             picker.remove();
 
             if (typeof onSelect === 'function') {
